@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { LeclercConfig } from "./config.js";
+import { canonicalStoreHost, requireStoreHost } from "./hosts.js";
 
 export interface StoreSelection {
   /** Canonical store number (noPL), e.g. "053701". Used in URLs and payloads. */
@@ -36,7 +37,7 @@ export class StoreState {
     const fallback: StoreSelection = {
       storeId: config.storeId,
       noPR: config.storeId,
-      host: config.host,
+      host: requireStoreHost(config.host, "configuration"),
     };
     this.selection = readPersisted(file) ?? fallback;
   }
@@ -45,9 +46,11 @@ export class StoreState {
     return this.selection;
   }
 
+  /** Throws, without persisting anything, if the host is not an allowed store host. */
   set(selection: StoreSelection): void {
-    this.selection = selection;
-    writePersisted(this.file, selection);
+    const checked = { ...selection, host: requireStoreHost(selection.host, "set_store") };
+    this.selection = checked;
+    writePersisted(this.file, checked);
   }
 
   /** Path of the persisted config file, for user-facing messages. */
@@ -61,10 +64,15 @@ function readPersisted(file: string): StoreSelection | null {
     if (!existsSync(file)) return null;
     const o = JSON.parse(readFileSync(file, "utf8"));
     if (o && typeof o.storeId === "string" && typeof o.host === "string") {
+      const host = canonicalStoreHost(o.host);
+      if (!host) {
+        console.error(`mcp-leclerc-drive: host « ${o.host} » refusé dans ${file}, ignoré.`);
+        return null;
+      }
       return {
         storeId: o.storeId,
         noPR: typeof o.noPR === "string" ? o.noPR : o.storeId,
-        host: o.host,
+        host,
         name: typeof o.name === "string" ? o.name : undefined,
       };
     }

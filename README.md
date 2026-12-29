@@ -53,8 +53,11 @@ escalates to active challenge mode. The only thing that reliably passes is a
 **real browser** that executes the challenge. So that's what the server uses:
 
 1. On first request it launches **your installed Google Chrome** with a
-   dedicated, persistent profile (`~/.mcp-leclerc-drive/chrome`) and a debug
-   port — **no automation flags**, so `navigator.webdriver` stays `false`.
+   dedicated, persistent profile (`~/.mcp-leclerc-drive/chrome`) — **no
+   automation flags**, so `navigator.webdriver` stays `false`. The server talks
+   to that Chrome over a private DevTools **pipe** (`--remote-debugging-pipe`):
+   no debugging port is opened, the server only ever drives the Chrome it
+   started, and that Chrome is closed when the server stops.
 2. A Chrome window opens. **Log into Leclerc Drive once** in it. The persistent
    profile keeps you logged in across restarts.
 3. Every request runs *inside* that page via CDP, so it carries the browser's
@@ -64,13 +67,24 @@ No cookies are read or stored; there's no Keychain prompt. The server must run
 on the same machine as Chrome, and a window does open (headless is detectable by
 DataDome — don't enable it unless you know the risk).
 
+> **Upgrading from 0.3.1 or earlier:** `LECLERC_CHROME_PORT` is gone (it is
+> ignored if set) — Chrome no longer listens on a debugging port. Close any
+> Chrome window an older version left running with the server's profile before
+> starting: while another Chrome holds that profile, the server refuses to start
+> its own instead of attaching to it.
+
+Requests only ever go to Leclerc Drive's own hosts: the store must be on an
+`https://fdN-courses.leclercdrive.fr` host (whether it comes from `find_stores`,
+`set_store`, `LECLERC_HOST` or the saved config), and a navigation redirected
+anywhere other than the store shards and their `fdN-secure` twins is blocked
+before it is requested.
+
 | Env var | Default | Description |
 | --- | --- | --- |
 | `LECLERC_STORE_ID` | `053701` | Default store id (overridden at runtime by `set_store`). |
-| `LECLERC_HOST` | `fd9-courses.leclercdrive.fr` | Default backend host (the `fdN` prefix varies by store). |
+| `LECLERC_HOST` | `fd9-courses.leclercdrive.fr` | Default backend host (the `fdN` prefix varies by store); must be an `fdN-courses.leclercdrive.fr` host. |
 | `LECLERC_CHROME_PATH` | auto | Path to the Chrome binary, if not in the default location. |
 | `LECLERC_CHROME_PROFILE_DIR` | `~/.mcp-leclerc-drive/chrome` | Persistent Chrome profile dir. |
-| `LECLERC_CHROME_PORT` | `9222` | CDP remote-debugging port. |
 | `LECLERC_HEADLESS` | `false` | Run Chrome headless (⚠️ DataDome-detectable — not recommended). |
 | `LECLERC_MIN_INTERVAL_MS` | `1000` | Minimum delay between two requests (hygiene). |
 | `LECLERC_JITTER_MS` | `400` | Extra random jitter added between requests. |

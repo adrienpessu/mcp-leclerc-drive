@@ -15,7 +15,7 @@
 
 import { PageResponse, PageTarget } from "../browser.js";
 import { storePath } from "../config.js";
-import { isStoreHost } from "../hosts.js";
+import { isStoreNavigationUrl, isStoreUrl, requireStoreHost } from "../hosts.js";
 import { StoreState } from "../store.js";
 import { Cart, CartItem, Product } from "../types.js";
 import {
@@ -53,10 +53,12 @@ export class LeclercClient {
    */
   private storePage(): PageTarget {
     const s = this.store.current();
+    const host = requireStoreHost(s.host, "magasin actif");
     const prefix = `/magasin-${s.storeId}-`;
     return {
-      url: `https://${s.host}/${storePath(s.storeId, s.noPR)}/recherche.aspx?TexteRecherche=`,
-      accept: (landed) => isStoreHost(landed.host) && landed.pathname.startsWith(prefix),
+      url: `https://${host}/${storePath(s.storeId, s.noPR)}/recherche.aspx?TexteRecherche=`,
+      accept: (landed) => isStoreUrl(landed) && landed.pathname.startsWith(prefix),
+      allowNavigation: isStoreNavigationUrl,
       mismatchHint:
         "Ouvre la fenêtre Chrome du serveur, vérifie que tu es connecté à Leclerc Drive sur ce " +
         "magasin, puis réessaie.",
@@ -68,9 +70,10 @@ export class LeclercClient {
    * straight there instead of through a redirect (issue #1).
    */
   private adoptLandedHost(pageUrl: string): void {
-    const host = new URL(pageUrl).host;
+    const landed = new URL(pageUrl);
+    const host = landed.hostname;
     const s = this.store.current();
-    if (host === s.host || !isStoreHost(host)) return;
+    if (host === s.host || !isStoreUrl(landed)) return;
     console.error(`mcp-leclerc-drive: magasin ${s.storeId} servi par ${host} (au lieu de ${s.host}), mémorisé.`);
     this.store.set({ ...s, host });
   }

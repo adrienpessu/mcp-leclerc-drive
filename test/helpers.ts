@@ -16,7 +16,6 @@ export function testConfig(overrides: Partial<LeclercConfig> = {}): LeclercConfi
     host: "fd9-courses.leclercdrive.fr",
     chromePath: undefined,
     chromeProfileDir: mkdtempSync(join(tmpdir(), "leclerc-test-profile-")),
-    chromePort: 0,
     headless: true,
     minIntervalMs: 0,
     jitterMs: 0,

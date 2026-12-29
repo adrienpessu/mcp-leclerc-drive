@@ -23,7 +23,6 @@ const config = loadConfig();
 const browser = new ChromeSession({
   chromePath: config.chromePath,
   profileDir: config.chromeProfileDir,
-  port: config.chromePort,
   headless: config.headless,
 });
 const store = new StoreState(config);
