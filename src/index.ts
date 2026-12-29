@@ -36,7 +36,6 @@ const config = loadConfig();
 const browser = new ChromeSession({
   chromePath: config.chromePath,
   profileDir: config.chromeProfileDir,
-  port: config.chromePort,
   headless: config.headless,
 });
 const store = new StoreState(config);
@@ -228,10 +227,11 @@ server.tool(
       const selection = found
         ? { storeId: found.storeId, noPR: found.noPR, host: found.host, name: found.name }
         : { storeId: store_id, noPR: store_id, host: host as string };
-      store.set(selection);
+      store.set(selection); // throws, persisting nothing, on a host outside the store policy
+      const active = store.current();
       return asText(
-        `Magasin actif : ${selection.name ?? selection.storeId} ` +
-          `(id=${selection.storeId} @ ${selection.host}). Mémorisé.`,
+        `Magasin actif : ${active.name ?? active.storeId} ` +
+          `(id=${active.storeId} @ ${active.host}). Mémorisé.`,
       );
     } catch (err) {
       return asError(err);
@@ -256,9 +256,22 @@ async function main() {
   // stderr only — stdout is the MCP channel.
   console.error(
     `mcp-leclerc-drive ready (store ${s.storeId} @ ${s.host}, ` +
-      `auth: real Chrome via CDP${config.headless ? " [headless]" : ""})`,
+      `auth: real Chrome via CDP pipe${config.headless ? " [headless]" : ""})`,
   );
 }
+
+// The Chrome process belongs to this server: stop it when the server goes away.
+let shuttingDown = false;
+async function shutdown(code: number): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await browser.close().catch(() => undefined);
+  process.exit(code);
+}
+process.on("SIGINT", () => void shutdown(130));
+process.on("SIGTERM", () => void shutdown(143));
+process.stdin.on("close", () => void shutdown(0)); // MCP client disconnected
+process.on("exit", () => browser.kill());
 
 main().catch((err) => {
   console.error("Fatal:", err);

@@ -1,15 +1,18 @@
 /**
  * Runtime configuration, sourced from environment variables.
  *
- * Auth model (v0.3): requests run inside a real Chrome driven over CDP
- * (see src/browser.ts). Chrome opens with a persistent, dedicated profile; the
- * user logs into Leclerc Drive once in that window and the session persists.
+ * Auth model (v0.3): requests run inside a real Chrome driven over CDP, through
+ * a private pipe to a Chrome process the server owns (see src/browser.ts).
+ * Chrome opens with a persistent, dedicated profile; the user logs into
+ * Leclerc Drive once in that window and the session persists.
  * This is what survives DataDome's active mode (which blocks headless /
  * cookie-replay clients). No cookies are read or stored.
  */
 
 import { homedir } from "node:os";
 import { join } from "node:path";
+
+import { requireStoreHost } from "./hosts.js";
 
 export interface LeclercConfig {
   /** Default store id, e.g. "053701". Overridden at runtime by set_store. */
@@ -22,8 +25,6 @@ export interface LeclercConfig {
   chromePath: string | undefined;
   /** Persistent Chrome profile dir (keeps the Leclerc login across restarts). */
   chromeProfileDir: string;
-  /** CDP remote debugging port. */
-  chromePort: number;
   /** Headless is detectable by DataDome — default false (a window opens). */
   headless: boolean;
 
@@ -55,14 +56,18 @@ const DEFAULT_STORE_ID = "053701";
 const DEFAULT_HOST = "fd9-courses.leclercdrive.fr";
 
 export function loadConfig(): LeclercConfig {
+  if (process.env.LECLERC_CHROME_PORT?.trim()) {
+    console.error(
+      "mcp-leclerc-drive: LECLERC_CHROME_PORT est ignoré — Chrome est piloté par un pipe privé, sans port de débogage.",
+    );
+  }
   return {
     storeId: process.env.LECLERC_STORE_ID?.trim() || DEFAULT_STORE_ID,
-    host: process.env.LECLERC_HOST?.trim() || DEFAULT_HOST,
+    host: requireStoreHost(process.env.LECLERC_HOST?.trim() || DEFAULT_HOST, "LECLERC_HOST"),
     chromePath: process.env.LECLERC_CHROME_PATH?.trim() || undefined,
     chromeProfileDir:
       process.env.LECLERC_CHROME_PROFILE_DIR?.trim() ||
       join(homedir(), ".mcp-leclerc-drive", "chrome"),
-    chromePort: intEnv("LECLERC_CHROME_PORT", 9222),
     headless: boolEnv("LECLERC_HEADLESS", false),
     minIntervalMs: intEnv("LECLERC_MIN_INTERVAL_MS", 1000),
     jitterMs: intEnv("LECLERC_JITTER_MS", 400),

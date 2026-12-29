@@ -68,5 +68,6 @@ test("a page that lands off the store explains what to do", async () => {
   );
   const { store } = tempStore(config);
   const client = makeClient(config, chrome.session, store);
-  await assert.rejects(client.searchProducts("lait"), /atterri sur https:\/\/www\.leclercdrive\.fr\/.*connecté/);
+  await assert.rejects(client.searchProducts("lait"), /redirigée vers https:\/\/www\.leclercdrive\.fr\/.*bloquée.*connecté/);
+  assert.ok(!chrome.contacted.some((u) => u.startsWith("https://www.leclercdrive.fr")), "the off-store redirect is never requested");
 });

@@ -13,13 +13,19 @@
  * the real Chrome and go through the same throttle/retry layer as the store.
  */
 
-import { PageResponse } from "../browser.js";
+import { PageResponse, PageTarget } from "../browser.js";
+import { storeHostFromUrl } from "../hosts.js";
 import { PageHttp } from "./http.js";
 
-const API_BASE =
-  "https://api-recherchemagasins.leclercdrive.fr/API_RechercheMagasins/api/v1";
+const API_ORIGIN = "https://api-recherchemagasins.leclercdrive.fr";
+const API_BASE = `${API_ORIGIN}/API_RechercheMagasins/api/v1`;
+const LOCATOR_ORIGIN = "https://www.leclercdrive.fr";
 /** Page origin the locator fetches run from (CORS-allowed for the locator API). */
-const LOCATOR_PAGE = { url: "https://www.leclercdrive.fr/" };
+const LOCATOR_PAGE: PageTarget = {
+  url: `${LOCATOR_ORIGIN}/`,
+  allowNavigation: (u) => u.origin === LOCATOR_ORIGIN,
+  corsOrigins: [API_ORIGIN],
+};
 
 export interface FoundStore {
   storeId: string; // noPL
@@ -77,7 +83,8 @@ export class StoreLocator {
 
     const out: FoundStore[] = [];
     for (const p of near.points ?? []) {
-      const host = hostOf(p.urlSiteCourse || p.urlBase);
+      // Stores whose host is not an allowed store host are dropped.
+      const host = storeHostFromUrl(p.urlSiteCourse || p.urlBase);
       if (!host || p.noPL === undefined) continue;
       out.push({
         storeId: String(p.noPL),
@@ -107,14 +114,5 @@ export class StoreLocator {
         `Localisateur de magasins bloqué (HTTP ${status}). Vérifie que la fenêtre Chrome du ` +
         `serveur est ouverte, puis réessaie.`,
     });
-  }
-}
-
-function hostOf(url: string | undefined): string {
-  if (!url) return "";
-  try {
-    return new URL(url).host;
-  } catch {
-    return "";
   }
 }
